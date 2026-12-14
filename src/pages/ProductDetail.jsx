@@ -482,7 +482,7 @@ const ProductDetail = () => {
                             alt="Guía de tallas" 
                             className="w-full h-auto object-contain"
                         />
-                    </div>
+                    </motion.div>
                 </div>
             )}
         </div>

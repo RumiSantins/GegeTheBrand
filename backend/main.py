@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlmodel import SQLModel, create_engine, Session, select, text
+from sqlalchemy import event
 from sqlalchemy.orm import selectinload
 from passlib.context import CryptContext
 from dotenv import load_dotenv
@@ -33,11 +34,24 @@ ADMIN_PASSWORD_HASH_ENV = os.getenv("ADMIN_PASSWORD_HASH", "").strip().strip('"'
 pwd_context = CryptContext(schemes=["sha256_crypt"], deprecated="auto")
 
 # Configuración de BD SQLite
-sqlite_file_name = "database.db"
+sqlite_file_name = os.getenv("DATABASE_PATH", "database.db")
+db_dir = os.path.dirname(sqlite_file_name)
+if db_dir:
+    os.makedirs(db_dir, exist_ok=True)
 sqlite_url = f"sqlite:///{sqlite_file_name}"
 
-connect_args = {"check_same_thread": False}
-engine = create_engine(sqlite_url, echo=True, connect_args=connect_args)
+connect_args = {"check_same_thread": False, "timeout": 30}
+sql_echo = os.getenv("SQL_ECHO", "false").lower() == "true"
+engine = create_engine(sqlite_url, echo=sql_echo, connect_args=connect_args)
+
+
+@event.listens_for(engine, "connect")
+def _set_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA synchronous=NORMAL;")
+    cursor.execute("PRAGMA busy_timeout=5000;")
+    cursor.close()
 
 
 def create_db_and_tables():
@@ -171,7 +185,14 @@ origins = [
     "https://www.gegethebrand.com",
     "http://gegethebrand.com",
     "http://www.gegethebrand.com",
+    "https://gegethebrand-cloud.web.app",
+    "https://gegethebrand-cloud.firebaseapp.com",
+    "https://gegethebrand.web.app",
+    "https://gegethebrand.firebaseapp.com",
 ]
+extra_cors = os.getenv("EXTRA_CORS_ORIGINS", "")
+if extra_cors:
+    origins.extend([o.strip() for o in extra_cors.split(",") if o.strip()])
 
 app.add_middleware(
     CORSMiddleware,
@@ -181,6 +202,36 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["*"],
 )
+
+
+class StripApiPrefixMiddleware:
+    """Strip the /api prefix forwarded by Firebase Hosting rewrites."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            path = scope.get("path", "")
+            if path == "/api" or path.startswith("/api/"):
+                scope = dict(scope)
+                new_path = "/" if path == "/api" else path[4:]
+                scope["path"] = new_path
+                raw_path = scope.get("raw_path")
+                if raw_path is not None:
+                    if raw_path == b"/api":
+                        scope["raw_path"] = b"/"
+                    elif raw_path.startswith(b"/api/"):
+                        scope["raw_path"] = raw_path[4:]
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(StripApiPrefixMiddleware)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
 
 # Exception handlers to ensure CORS headers are present even on errors
 from fastapi.responses import JSONResponse
@@ -215,13 +266,22 @@ async def generic_exception_handler(request: Request, exc: Exception):
     )
 
 # --- 2. SERVIR ARCHIVOS ESTÁTICOS ---
+import mimetypes
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("image/avif", ".avif")
+mimetypes.add_type("image/heic", ".heic")
+mimetypes.add_type("image/heif", ".heif")
 os.makedirs("static/uploads", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # --- 3. SEGURIDAD (JWT & PASSWORD HASHING) ---
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
-def verify_password(plain_password, hashed_password):
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if not hashed_password:
+        return False
+    if pwd_context.identify(hashed_password):
+        return pwd_context.verify(plain_password, hashed_password)
     return plain_password == hashed_password
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):

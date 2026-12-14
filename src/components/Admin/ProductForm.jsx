@@ -229,7 +229,9 @@ const ProductForm = ({ onSaved, onCancel, initialData = null }) => {
                 }
             } else if (v.image_preview) {
                 // Keep existing relative path if it's already there, or extract it from preview URL
-                if (v.image_preview.startsWith('http')) {
+                if (v.image_preview.startsWith(API_BASE_URL)) {
+                    variantImageUrl = v.image_preview.slice(API_BASE_URL.length);
+                } else if (v.image_preview.startsWith('http')) {
                     variantImageUrl = v.image_preview.replace(API_BASE_URL, '').replace('http://localhost:8080', '');
                 } else if (v.image_preview.startsWith('/static')) {
                     variantImageUrl = v.image_preview;

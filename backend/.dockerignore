@@ -1,0 +1,10 @@
+.env
+.env.*
+database.db
+database.db-*
+static/uploads/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+db_dump.*

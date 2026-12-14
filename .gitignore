@@ -24,10 +24,14 @@ dist-ssr
 *.sw?
 
 # Database and Cache
+database.db
+database.db-*
 backend/database.db
+backend/database.db-*
 backend/__pycache__
 __pycache__/
 .env
 .env.local
+.firebase/
 backend/static/uploads/*
 !backend/static/uploads/.gitkeep
