@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="#f3f4f6" />
+  <rect x="28" y="28" width="544" height="744" fill="none" stroke="#e5e7eb" stroke-width="1.5" />
+  <text x="300" y="382" font-family="Georgia, serif" font-weight="700" font-size="44" fill="#9ca3af" text-anchor="middle" letter-spacing="8">GEGE</text>
+  <text x="300" y="416" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="#9ca3af" text-anchor="middle" letter-spacing="6">THE BRAND</text>
+  <rect x="230" y="434" width="140" height="2" fill="url(#accentGrad)" />
+  <text x="300" y="472" font-family="Arial, sans-serif" font-weight="600" font-size="11" fill="#9ca3af" text-anchor="middle" letter-spacing="4">IMAGEN NO DISPONIBLE</text>
+</svg>

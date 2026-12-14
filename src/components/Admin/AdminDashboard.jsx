@@ -11,6 +11,7 @@ import OrdersTab from './OrdersTab';
 import EmployeeList from './EmployeeList';
 import { Plus, Edit2, Trash2, Tag, Box, Images, BookOpen, Settings, LayoutTemplate, ShoppingCart, Users } from 'lucide-react';
 import { API_BASE_URL } from '../../api/config';
+import { handleImageError } from '../../utils/imageFallback';
 
 const AdminDashboard = () => {
     const { token, logout, getAuthHeaders } = useContext(AuthContext);
@@ -300,7 +301,7 @@ const AdminDashboard = () => {
                                                         <div className="flex gap-2 items-center">
                                                             {images.length > 0 ? (
                                                                 <>
-                                                                    <img src={resolveImageUrl(images[0])} alt="Principal" className="w-12 h-12 object-cover border rounded-sm shadow-sm" title="Imagen Principal" />
+                                                                    <img src={resolveImageUrl(images[0])} alt="Principal" onError={handleImageError} className="w-12 h-12 object-cover border rounded-sm shadow-sm" title="Imagen Principal" />
                                                                     {images.length > 1 && <span className="text-xs font-bold text-gray-400">+{images.length - 1}</span>}
                                                                 </>
                                                             ) : <span className="text-gray-400 text-xs">Sin imagen</span>}
@@ -384,7 +385,7 @@ const AdminDashboard = () => {
                                             <tr key={cat.id} className="hover:bg-gray-50 transition">
                                                 <td className="px-6 py-4">
                                                     {cat.image_url ? (
-                                                        <img src={resolveImageUrl(cat.image_url)} alt={cat.name} className="w-12 h-16 object-cover border rounded-sm" />
+                                                        <img src={resolveImageUrl(cat.image_url)} alt={cat.name} onError={handleImageError} className="w-12 h-16 object-cover border rounded-sm" />
                                                     ) : (
                                                         <span className="text-gray-400 text-[10px] uppercase font-bold text-center border p-2 bg-gray-100 flex items-center justify-center w-12 h-16">Sin img</span>
                                                     )}
@@ -451,7 +452,7 @@ const AdminDashboard = () => {
                                             <tr key={slide.id} className="hover:bg-gray-50 transition">
                                                 <td className="px-6 py-4">
                                                     {slide.image_url ? (
-                                                        <img src={resolveImageUrl(slide.image_url)} alt="Slide bg" className="w-24 h-16 object-cover border rounded-sm" />
+                                                        <img src={resolveImageUrl(slide.image_url)} alt="Slide bg" onError={handleImageError} className="w-24 h-16 object-cover border rounded-sm" />
                                                     ) : (
                                                         <span className="text-gray-400 text-[10px] uppercase font-bold text-center border p-2 bg-gray-100 flex items-center justify-center w-24 h-16">Sin img</span>
                                                     )}

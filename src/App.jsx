@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import Lenis from 'lenis';
 import { CartProvider } from './context/CartContext';
@@ -9,19 +9,26 @@ import Header from './components/Header/Header';
 import Footer from './components/Footer/Footer';
 import CartDrawer from './components/Cart/CartDrawer';
 import Home from './pages/Home';
-import ProductDetail from './pages/ProductDetail';
 import WhatsAppBubble from './components/WhatsAppBubble/WhatsAppBubble';
-import AdminLogin from './components/Admin/AdminLogin';
-import AdminDashboard from './components/Admin/AdminDashboard';
-import OrderReceipt from './components/Admin/OrderReceipt';
-import EmployeeLogin from './components/Admin/EmployeeLogin';
-import EmployeeRegister from './components/Admin/EmployeeRegister';
-import EmployeeDashboard from './components/Admin/EmployeeDashboard';
-import Wishlist from './pages/Wishlist';
-import SharedWishlist from './pages/SharedWishlist';
-import Links from './pages/Links';
-import Nosotros from './pages/Nosotros';
-import Sale from './pages/Sale';
+
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const AdminLogin = lazy(() => import('./components/Admin/AdminLogin'));
+const AdminDashboard = lazy(() => import('./components/Admin/AdminDashboard'));
+const OrderReceipt = lazy(() => import('./components/Admin/OrderReceipt'));
+const EmployeeLogin = lazy(() => import('./components/Admin/EmployeeLogin'));
+const EmployeeRegister = lazy(() => import('./components/Admin/EmployeeRegister'));
+const EmployeeDashboard = lazy(() => import('./components/Admin/EmployeeDashboard'));
+const Wishlist = lazy(() => import('./pages/Wishlist'));
+const SharedWishlist = lazy(() => import('./pages/SharedWishlist'));
+const Links = lazy(() => import('./pages/Links'));
+const Nosotros = lazy(() => import('./pages/Nosotros'));
+const Sale = lazy(() => import('./pages/Sale'));
+
+const PageLoader = () => (
+  <div className="min-h-[60vh] flex items-center justify-center bg-secondary dark:bg-[#07020f]">
+    <div className="w-8 h-8 border-2 border-gray-300 dark:border-gray-700 border-t-black dark:border-t-white rounded-full animate-spin" />
+  </div>
+);
 
 const AppContent = () => {
   const location = useLocation();
@@ -106,23 +113,25 @@ const AppContent = () => {
       {!isIsolatedRoute && <Header />}
       {!isIsolatedRoute && <CartDrawer />}
       <main className="flex-grow">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/product/:id" element={<ProductDetail />} />
-          <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/admin/receipt/:id" element={<OrderReceipt />} />
-          <Route path="/employee" element={<Navigate to="/employee/login" replace />} />
-          <Route path="/employee/login" element={<EmployeeLogin />} />
-          <Route path="/employee/register" element={<EmployeeRegister />} />
-          <Route path="/employee/dashboard" element={<EmployeeDashboard />} />
-          <Route path="/wishlist" element={<Wishlist />} />
-          <Route path="/wishlist/shared" element={<SharedWishlist />} />
-          <Route path="/links" element={<Links />} />
-          <Route path="/nosotros" element={<Nosotros />} />
-          <Route path="/sale" element={<Sale />} />
-        </Routes>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/product/:id" element={<ProductDetail />} />
+            <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/receipt/:id" element={<OrderReceipt />} />
+            <Route path="/employee" element={<Navigate to="/employee/login" replace />} />
+            <Route path="/employee/login" element={<EmployeeLogin />} />
+            <Route path="/employee/register" element={<EmployeeRegister />} />
+            <Route path="/employee/dashboard" element={<EmployeeDashboard />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/wishlist/shared" element={<SharedWishlist />} />
+            <Route path="/links" element={<Links />} />
+            <Route path="/nosotros" element={<Nosotros />} />
+            <Route path="/sale" element={<Sale />} />
+          </Routes>
+        </Suspense>
       </main>
       {!isIsolatedRoute && <Footer />}
       {!isIsolatedRoute && <WhatsAppBubble />}

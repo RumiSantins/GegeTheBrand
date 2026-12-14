@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../api/config';
+import { handleImageError } from '../../utils/imageFallback';
 
 const SearchModal = ({ isOpen, onClose, categories = [] }) => {
     const [query, setQuery] = useState('');
@@ -155,6 +156,7 @@ const SearchModal = ({ isOpen, onClose, categories = [] }) => {
                                                                 <img
                                                                     src={mainImage}
                                                                     alt={product.name}
+                                                                    onError={handleImageError}
                                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                                                 />
                                                             ) : (
@@ -218,6 +220,7 @@ const SearchModal = ({ isOpen, onClose, categories = [] }) => {
                                                             <img
                                                                 src={resolveImageUrl(cat.image_url)}
                                                                 alt={cat.name}
+                                                                onError={handleImageError}
                                                                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-in-out group-hover:scale-105"
                                                             />
                                                         </div>

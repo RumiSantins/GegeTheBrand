@@ -4,6 +4,7 @@ import { X, Trash2, ShoppingBag, Plus, Minus } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../api/config';
+import { PLACEHOLDER_IMAGE, handleImageError } from '../../utils/imageFallback';
 
 const CartDrawer = () => {
     const { isCartOpen, toggleCart, cartItems, removeFromCart, updateQuantity, cartTotal } = useCart();
@@ -209,8 +210,7 @@ const CartItem = ({ item, updateQuantity, removeFromCart }) => {
         finalImage = extractedImage.startsWith('http') ? extractedImage : `${API_BASE_URL}${encodeURI(extractedImage)}`;
     }
 
-    const [imgSrc, setImgSrc] = React.useState(finalImage);
-    const fallbackImage = "https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&q=80&w=800";
+    const fallbackImage = PLACEHOLDER_IMAGE;
 
     // Calculate effective price for display
     const isOfferApplied = item.is_offer && item.quantity >= (item.offer_min_qty || 1);
@@ -221,9 +221,9 @@ const CartItem = ({ item, updateQuantity, removeFromCart }) => {
         <div className="flex space-x-4">
             <div className="w-20 h-24 bg-gray-100 dark:bg-gray-800 rounded overflow-hidden flex-shrink-0 relative">
                 <img
-                    src={imgSrc || fallbackImage}
+                    src={finalImage || fallbackImage}
                     alt={item.name}
-                    onError={() => setImgSrc(fallbackImage)}
+                    onError={handleImageError}
                     className="w-full h-full object-cover absolute inset-0"
                 />
             </div>

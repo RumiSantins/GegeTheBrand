@@ -6,5 +6,16 @@ export default defineConfig({
   plugins: [react()],
   server: {
     allowedHosts: ['.gegethebrand.com']
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-motion': ['framer-motion', 'lenis'],
+          'vendor-icons': ['lucide-react']
+        }
+      }
+    }
   }
 })

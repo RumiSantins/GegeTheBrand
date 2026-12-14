@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../api/config';
+import { handleImageError } from '../../utils/imageFallback';
 
 const ProductCard = ({ product, onQuickShop }) => {
     const [isHovered, setIsHovered] = useState(false);
@@ -40,6 +41,9 @@ const ProductCard = ({ product, onQuickShop }) => {
                         <img
                             src={mainImage}
                             alt={product.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={handleImageError}
                             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${isHovered && parsedImages.length > 1 ? 'opacity-0' : 'opacity-100'}`}
                         />
                     ) : (
@@ -50,6 +54,9 @@ const ProductCard = ({ product, onQuickShop }) => {
                         <img
                             src={hoverImage}
                             alt={`${product.name} alternative`}
+                            loading="lazy"
+                            decoding="async"
+                            onError={handleImageError}
                             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-in-out ${isHovered ? 'opacity-100' : 'opacity-0'}`}
                         />
                     )}

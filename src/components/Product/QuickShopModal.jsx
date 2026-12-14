@@ -5,6 +5,7 @@ import { CartContext } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../../api/config';
+import { handleImageError } from '../../utils/imageFallback';
 
 const QuickShopModal = ({ isOpen, onClose, product }) => {
     const { addToCart } = useContext(CartContext);
@@ -132,6 +133,7 @@ const QuickShopModal = ({ isOpen, onClose, product }) => {
                                                     exit={{ opacity: 0 }}
                                                     transition={{ duration: 0.4, ease: "easeOut" }}
                                                     src={mainImage} 
+                                                    onError={handleImageError}
                                                     className="w-full h-full object-cover" 
                                                     alt={product.name} 
                                                 />

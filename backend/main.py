@@ -1,8 +1,10 @@
 import os
+import io
 import shutil
 import json
 import uuid
 import jwt
+from PIL import Image, ImageOps
 from typing import List, Optional
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
@@ -169,6 +171,12 @@ app = FastAPI(lifespan=lifespan)
 async def log_requests(request, call_next):
     logger.info(f"Incoming request: {request.method} {request.url}")
     response = await call_next(request)
+    if (
+        request.method in ("GET", "HEAD")
+        and response.status_code == 200
+        and request.url.path.startswith("/static/uploads/")
+    ):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     logger.info(f"Outgoing response: {response.status_code}")
     return response
 
@@ -378,13 +386,38 @@ async def upload_image(
     if not (is_image_type or is_allowed_ext):
         raise HTTPException(status_code=400, detail="El archivo debe ser una imagen")
 
-    safe_filename = f"{uuid.uuid4().hex}{ext}"
-    file_location = f"static/uploads/{safe_filename}"
-    
-    with open(file_location, "wb+") as file_object:
-        shutil.copyfileobj(file.file, file_object)
-    
-    return {"url": f"/static/uploads/{safe_filename}"}
+    contents = await file.read()
+    max_bytes = 15 * 1024 * 1024
+    if len(contents) > max_bytes:
+        raise HTTPException(status_code=400, detail="La imagen supera el límite de 15 MB")
+
+    os.makedirs("static/uploads", exist_ok=True)
+
+    if ext in {".svg", ".gif"}:
+        safe_filename = f"{uuid.uuid4().hex}{ext}"
+        file_location = f"static/uploads/{safe_filename}"
+        with open(file_location, "wb") as file_object:
+            file_object.write(contents)
+        return {"url": f"/static/uploads/{safe_filename}"}
+
+    try:
+        with Image.open(io.BytesIO(contents)) as img:
+            img = ImageOps.exif_transpose(img)
+            has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
+            img = img.convert("RGBA" if has_alpha else "RGB")
+            img.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            safe_filename = f"{uuid.uuid4().hex}.webp"
+            file_location = f"static/uploads/{safe_filename}"
+            img.save(file_location, format="WEBP", quality=82, method=4)
+        return {"url": f"/static/uploads/{safe_filename}"}
+    except Exception as exc:
+        logger.warning(f"No se pudo optimizar imagen {file.filename} a WebP ({exc}); guardando original.")
+        fallback_ext = ext if ext in allowed_extensions else ".bin"
+        safe_filename = f"{uuid.uuid4().hex}{fallback_ext}"
+        file_location = f"static/uploads/{safe_filename}"
+        with open(file_location, "wb") as file_object:
+            file_object.write(contents)
+        return {"url": f"/static/uploads/{safe_filename}"}
 
 # --- 5. CATEGORY ENDPOINTS ---
 
@@ -708,33 +741,103 @@ def create_order(
     order_data: dict, 
     session: Session = Depends(get_session)
 ):
-    items_data = order_data.pop("items", [])
-    
+    items_data = order_data.get("items")
+    if not isinstance(items_data, list) or len(items_data) == 0:
+        raise HTTPException(status_code=400, detail="El pedido debe incluir al menos un producto")
+
+    validated_items = []
+    calculated_total = 0.0
+
+    for item in items_data:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=400, detail="Formato de producto inválido")
+
+        raw_product_id = item.get("product_id")
+        try:
+            prod_uuid = uuid.UUID(str(raw_product_id))
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="ID de producto inválido")
+
+        db_product = session.get(Product, prod_uuid)
+        if not db_product:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+        try:
+            qty = int(item.get("quantity", 0))
+        except (ValueError, TypeError):
+            qty = 0
+        if qty < 1:
+            raise HTTPException(status_code=400, detail="La cantidad debe ser al menos 1")
+
+        variant_uuid = None
+        raw_variant_id = item.get("variant_id")
+        if raw_variant_id:
+            try:
+                variant_uuid = uuid.UUID(str(raw_variant_id))
+            except (ValueError, TypeError):
+                raise HTTPException(status_code=400, detail="ID de variante inválido")
+            db_variant = session.get(ProductVariant, variant_uuid)
+            if not db_variant or db_variant.product_id != db_product.id:
+                raise HTTPException(status_code=400, detail="Variante no válida para este producto")
+
+        applies_offer = bool(
+            db_product.is_offer
+            and db_product.offer_price is not None
+            and qty >= (db_product.offer_min_qty or 1)
+        )
+        unit_price = float(db_product.offer_price) if applies_offer else float(db_product.price)
+        calculated_total += unit_price * qty
+
+        size_label = str(item.get("size") or "Única")[:100]
+        validated_items.append({
+            "product_id": db_product.id,
+            "variant_id": variant_uuid,
+            "product_name": db_product.name,
+            "size": size_label,
+            "quantity": qty,
+            "price_at_time": unit_price,
+            "is_offer": applies_offer,
+        })
+
+    raw_customer_info = order_data.get("customer_info")
+    customer_info = (
+        str(raw_customer_info).strip()[:500]
+        if raw_customer_info
+        else "Compra iniciada en web, pendiente de pago por WhatsApp"
+    )
+
     # Generate short order number
     now = datetime.now()
     order_number = f"ORD-{now.strftime('%Y%m%d')}-{str(uuid.uuid4())[:6].upper()}"
-    order_data["order_number"] = order_number
-    order_data["created_at"] = now.isoformat()
-    order_data["status"] = "Pendiente"
-    
-    order = Order(**order_data)
+
+    order = Order(
+        order_number=order_number,
+        customer_info=customer_info,
+        total_amount=round(calculated_total, 2),
+        amount_paid=0.0,
+        payment_method="Efectivo",
+        status="Pendiente",
+        created_at=now.isoformat(),
+        managed_by=None,
+        managed_by_name=None,
+    )
     session.add(order)
-    session.commit()
-    session.refresh(order)
-    
-    for item in items_data:
-        item["order_id"] = order.id
-        if not item.get("variant_id"):
-            item["variant_id"] = None
-        if not item.get("is_offer"):
-            item["is_offer"] = False
-        order_item = OrderItem(**item)
+    session.flush()
+
+    for v_item in validated_items:
+        order_item = OrderItem(order_id=order.id, **v_item)
         session.add(order_item)
-        
+
     session.commit()
     session.refresh(order)
-    
-    return {"order_number": order.order_number, "id": str(order.id), "amount_paid": order.amount_paid, "payment_method": order.payment_method}
+
+    return {
+        "order_number": order.order_number,
+        "id": str(order.id),
+        "total_amount": order.total_amount,
+        "amount_paid": order.amount_paid,
+        "payment_method": order.payment_method,
+    }
 
 @app.post("/admin/orders")
 def admin_create_order(

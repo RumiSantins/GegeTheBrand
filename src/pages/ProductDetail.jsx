@@ -5,6 +5,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { motion } from 'framer-motion';
 import { ChevronRight, Heart, Share2, Ruler, X } from 'lucide-react';
 import { API_BASE_URL } from '../api/config';
+import { handleImageError } from '../utils/imageFallback';
 
 const ProductDetail = () => {
     const { id } = useParams();
@@ -262,6 +263,7 @@ const ProductDetail = () => {
                                                             } catch(e) { return ''; }
                                                         })()} 
                                                         alt={relatedProduct.name}
+                                                        onError={handleImageError}
                                                         className="w-full h-full object-cover group-hover/stl:scale-110 transition-transform duration-700"
                                                     />
                                                 </div>
@@ -480,6 +482,7 @@ const ProductDetail = () => {
                         <img 
                             src={product.size_guide_url.startsWith('http') ? product.size_guide_url : `${API_BASE_URL}${product.size_guide_url}`} 
                             alt="Guía de tallas" 
+                            onError={handleImageError}
                             className="w-full h-auto object-contain"
                         />
                     </motion.div>
